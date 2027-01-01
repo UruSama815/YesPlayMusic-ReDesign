@@ -81,7 +81,7 @@
           /></button-icon>
           <button-icon
             v-show="player.isPersonalFM"
-            title="不喜欢"
+            :title="$t('player.dislike')"
             @click.native="moveToFMTrash"
             ><svg-icon icon-class="thumbs-down"
           /></button-icon>

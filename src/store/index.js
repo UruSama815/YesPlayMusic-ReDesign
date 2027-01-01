@@ -42,14 +42,22 @@ if ([undefined, null].includes(store.state.settings.lang)) {
 }
 
 changeAppearance(store.state.settings.appearance);
-changeThemeColor(store.state.settings.themeColor);
+changeThemeColor(
+  store.state.settings.themeColor,
+  undefined,
+  store.state.settings.customThemeColor
+);
 
 window
   .matchMedia('(prefers-color-scheme: dark)')
   .addEventListener('change', () => {
     if (store.state.settings.appearance === 'auto') {
       changeAppearance(store.state.settings.appearance);
-      changeThemeColor(store.state.settings.themeColor);
+      changeThemeColor(
+        store.state.settings.themeColor,
+        undefined,
+        store.state.settings.customThemeColor
+      );
     }
   });
 

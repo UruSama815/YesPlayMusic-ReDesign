@@ -14,7 +14,10 @@
       </div>
       <div class="controls">
         <div class="buttons">
-          <button-icon title="不喜欢" @click.native="moveToFMTrash">
+          <button-icon
+            :title="$t('player.dislike')"
+            @click.native="moveToFMTrash"
+          >
             <svg-icon id="thumbs-down" icon-class="thumbs-down" />
           </button-icon>
           <button-icon

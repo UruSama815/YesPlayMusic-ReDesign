@@ -135,7 +135,16 @@ export default {
     album() {
       return this.track.album || this.track.al || this.track?.simpleSong?.al;
     },
+    subTitleMode() {
+      const mode = this.$store.state.settings.subTitleDefault;
+      if (mode === true) return 'alias';
+      if (mode === false || mode === undefined || mode === null) {
+        return 'translation';
+      }
+      return mode;
+    },
     subTitle() {
+      if (this.subTitleMode === 'none') return '';
       let tn = undefined;
       if (
         this.track?.tns?.length > 0 &&
@@ -145,10 +154,10 @@ export default {
       }
 
       //优先显示alia
-      if (this.$store.state.settings.subTitleDefault) {
+      if (this.subTitleMode === 'alias') {
         return this.track?.alia?.length > 0 ? this.track.alia[0] : tn;
       } else {
-        return tn === undefined ? this.track.alia[0] : tn;
+        return tn === undefined ? this.track?.alia?.[0] : tn;
       }
     },
     type() {
@@ -158,6 +167,7 @@ export default {
       return this.type === 'album';
     },
     isSubTitle() {
+      if (this.subTitleMode === 'none') return false;
       return (
         (this.track?.tns?.length > 0 &&
           this.track.name !== this.track.tns[0]) ||

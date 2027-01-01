@@ -62,12 +62,105 @@ const themeColorPresets = {
   },
 };
 
-export function changeThemeColor(themeColor, appearance) {
+function clampByte(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function rgbToHex(r, g, b) {
+  return (
+    '#' +
+    [r, g, b].map(v => clampByte(v).toString(16).padStart(2, '0')).join('')
+  );
+}
+
+function mixRgb(a, b, weightA) {
+  const weightB = 1 - weightA;
+  return {
+    r: clampByte(a.r * weightA + b.r * weightB),
+    g: clampByte(a.g * weightA + b.g * weightB),
+    b: clampByte(a.b * weightA + b.b * weightB),
+  };
+}
+
+export function parseCustomColor(input) {
+  if (typeof input !== 'string') return null;
+  const raw = input.trim();
+  if (!raw) return null;
+
+  // Match hex: #rgb, #rrggbb, rgb, rrggbb
+  const hexMatch = raw.match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (hexMatch) {
+    let hex = hexMatch[1].toLowerCase();
+    if (hex.length === 3) {
+      hex = hex
+        .split('')
+        .map(ch => ch + ch)
+        .join('');
+    }
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return { r, g, b, hex: `#${hex}` };
+  }
+
+  // Match rgb(r, g, b), rgba(r, g, b, a), rgb(r g b), "r, g, b", or "r g b"
+  const rgbMatch =
+    raw.match(
+      /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*[,/]\s*[\d.]+%?)?\s*\)$/i
+    ) || raw.match(/^(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})$/);
+  if (rgbMatch) {
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    if (r <= 255 && g <= 255 && b <= 255) {
+      return { r, g, b, hex: rgbToHex(r, g, b) };
+    }
+  }
+
+  return null;
+}
+
+function buildCustomTheme(input) {
+  const parsed = parseCustomColor(input);
+  if (!parsed) return null;
+
+  const base = { r: parsed.r, g: parsed.g, b: parsed.b };
+  const lightBg = mixRgb(base, { r: 255, g: 255, b: 255 }, 0.14);
+
+  const luminance = (0.299 * base.r + 0.587 * base.g + 0.114 * base.b) / 255;
+  const darkPrimary =
+    luminance < 0.45 ? mixRgb(base, { r: 255, g: 255, b: 255 }, 0.72) : base;
+  const darkBg = mixRgb(base, { r: 27, g: 27, b: 31 }, 0.24);
+  const darkPrimaryHex = rgbToHex(darkPrimary.r, darkPrimary.g, darkPrimary.b);
+
+  return {
+    light: {
+      primary: parsed.hex,
+      primaryBg: rgbToHex(lightBg.r, lightBg.g, lightBg.b),
+      primaryBgForTransparent: `rgba(${base.r}, ${base.g}, ${base.b}, 0.18)`,
+      primaryGradient: parsed.hex,
+    },
+    dark: {
+      primary: darkPrimaryHex,
+      primaryBg: rgbToHex(darkBg.r, darkBg.g, darkBg.b),
+      primaryBgForTransparent: `rgba(${darkPrimary.r}, ${darkPrimary.g}, ${darkPrimary.b}, 0.24)`,
+      primaryGradient: darkPrimaryHex,
+    },
+  };
+}
+
+export function changeThemeColor(themeColor, appearance, customThemeColor) {
   if (typeof document === 'undefined') return;
   const resolvedAppearance =
     appearance || document.body?.getAttribute('data-theme') || 'light';
-  const resolvedTheme = themeColorPresets[themeColor] ? themeColor : 'default';
-  const preset = themeColorPresets[resolvedTheme] || themeColorPresets.default;
+  let preset = themeColorPresets.default;
+  if (themeColor === 'custom') {
+    const customValue =
+      customThemeColor ?? store?.state?.settings?.customThemeColor;
+    preset = buildCustomTheme(customValue) || themeColorPresets.default;
+  } else if (themeColorPresets[themeColor]) {
+    preset = themeColorPresets[themeColor];
+  }
   const theme = preset[resolvedAppearance] || preset.light || preset;
   if (!theme) return;
   const target = document.body || document.documentElement;

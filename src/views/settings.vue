@@ -27,6 +27,23 @@
         </div>
       </div>
 
+      <div v-if="isElectron" class="item">
+        <div class="left">
+          <div class="title">{{ $t('settings.autoCheckUpdate') }}</div>
+        </div>
+        <div class="right">
+          <div class="toggle">
+            <input
+              id="auto-check-update"
+              v-model="autoCheckUpdate"
+              type="checkbox"
+              name="auto-check-update"
+            />
+            <label for="auto-check-update"></label>
+          </div>
+        </div>
+      </div>
+
       <div class="item">
         <div class="left">
           <div class="title"> {{ $t('settings.language') }} </div>
@@ -74,7 +91,34 @@
             <option value="forest">
               {{ $t('settings.themeColor.forest') }}
             </option>
+            <option value="custom">
+              {{ $t('settings.themeColor.custom') }}
+            </option>
           </select>
+        </div>
+      </div>
+      <div v-if="themeColor === 'custom'" class="item custom-theme-color-item">
+        <div class="left">
+          <div class="title">{{ $t('settings.themeColor.custom') }}</div>
+          <div v-if="customThemeColorError" class="description error-text">
+            {{ $t('settings.themeColor.invalid') }}
+          </div>
+        </div>
+        <div class="right custom-theme-color-controls">
+          <input
+            type="color"
+            class="theme-color-picker"
+            :value="customThemeColorHex"
+            @input="onCustomThemeColorPickerInput"
+          />
+          <input
+            v-model="customThemeColorInput"
+            type="text"
+            class="text-input margin-right-0 theme-color-input"
+            :class="{ invalid: customThemeColorError }"
+            :placeholder="$t('settings.themeColor.customPlaceholder')"
+            @input="onCustomThemeColorInput"
+          />
         </div>
       </div>
       <div v-if="isElectron" class="item">
@@ -151,7 +195,7 @@
               :value="device.deviceId"
               :selected="device.deviceId == outputDevice"
             >
-              {{ $t(device.label) }}
+              {{ formatOutputDeviceLabel(device) }}
             </option>
           </select>
         </div>
@@ -214,33 +258,32 @@
       <h3>{{ $t('settings.lyric') }}</h3>
       <div class="item">
         <div class="left">
-          <div class="title">{{ $t('settings.showLyricsTranslation') }}</div>
+          <div class="title">{{ $t('settings.lyricsBackground.text') }}</div>
         </div>
         <div class="right">
           <div class="toggle">
             <input
-              id="show-lyrics-translation"
-              v-model="showLyricsTranslation"
+              id="lyrics-background"
+              v-model="enableLyricsBackground"
               type="checkbox"
-              name="show-lyrics-translation"
+              name="lyrics-background"
             />
-            <label for="show-lyrics-translation"></label>
+            <label for="lyrics-background"></label>
           </div>
         </div>
       </div>
-      <div class="item">
+      <div v-if="enableLyricsBackground" class="item">
         <div class="left">
-          <div class="title">{{ $t('settings.lyricsBackground.text') }}</div>
+          <div class="title">{{ $t('settings.lyricsBackground.mode') }}</div>
         </div>
         <div class="right">
-          <select v-model="lyricsBackground">
-            <option :value="false">
-              {{ $t('settings.lyricsBackground.off') }}
-            </option>
+          <select v-model="lyricsBackgroundMode">
             <option :value="true">
-              {{ $t('settings.lyricsBackground.on') }}
+              {{ $t('settings.lyricsBackground.default') }}
             </option>
-            <option value="blur"> 模糊封面 </option>
+            <option value="blur">
+              {{ $t('settings.lyricsBackground.static') }}
+            </option>
             <option value="dynamic">
               {{ $t('settings.lyricsBackground.dynamic') }}
             </option>
@@ -556,54 +599,33 @@
 
       <div v-if="isElectron" class="item">
         <div class="left">
-          <div class="title"> {{ $t('settings.showLibraryDefault') }}</div>
+          <div class="title"> {{ $t('settings.startupPage') }}</div>
         </div>
         <div class="right">
-          <div class="toggle">
-            <input
-              id="show-library-default"
-              v-model="showLibraryDefault"
-              type="checkbox"
-              name="show-library-default"
-            />
-            <label for="show-library-default"></label>
-          </div>
+          <select v-model="startupPage">
+            <option value="home">{{ $t('nav.home') }}</option>
+            <option value="explore">{{ $t('nav.explore') }}</option>
+            <option value="library">{{ $t('nav.library') }}</option>
+          </select>
         </div>
       </div>
 
       <div class="item">
         <div class="left">
-          <div class="title">
-            {{ $t('settings.showPlaylistsByAppleMusic') }}</div
-          >
+          <div class="title">{{ $t('settings.subTitleDefault.text') }}</div>
         </div>
         <div class="right">
-          <div class="toggle">
-            <input
-              id="show-playlists-by-apple-music"
-              v-model="showPlaylistsByAppleMusic"
-              type="checkbox"
-              name="show-playlists-by-apple-music"
-            />
-            <label for="show-playlists-by-apple-music"></label>
-          </div>
-        </div>
-      </div>
-
-      <div class="item">
-        <div class="left">
-          <div class="title">{{ $t('settings.subTitleDefault') }}</div>
-        </div>
-        <div class="right">
-          <div class="toggle">
-            <input
-              id="sub-title-default"
-              v-model="subTitleDefault"
-              type="checkbox"
-              name="sub-title-default"
-            />
-            <label for="sub-title-default"></label>
-          </div>
+          <select v-model="subTitleDefault">
+            <option value="none">{{
+              $t('settings.subTitleDefault.none')
+            }}</option>
+            <option value="translation">{{
+              $t('settings.subTitleDefault.translation')
+            }}</option>
+            <option value="alias">{{
+              $t('settings.subTitleDefault.alias')
+            }}</option>
+          </select>
         </div>
       </div>
 
@@ -814,6 +836,7 @@ import { auth as lastfmAuth } from '@/api/lastfm';
 import {
   changeAppearance,
   changeThemeColor,
+  parseCustomColor,
   bytesToSize,
 } from '@/utils/common';
 import { countDBSize, clearDB } from '@/utils/db';
@@ -846,6 +869,9 @@ export default {
         recording: false,
       },
       recordedShortcut: [],
+      customThemeColorInput: '',
+      customThemeColorError: false,
+      lastLyricsBackgroundMode: true,
     };
   },
   computed: {
@@ -946,7 +972,11 @@ export default {
           value === 'auto'
             ? document.body?.getAttribute('data-theme') || 'light'
             : value;
-        changeThemeColor(this.themeColor, resolvedAppearance);
+        changeThemeColor(
+          this.themeColor,
+          resolvedAppearance,
+          this.customThemeColor
+        );
       },
     },
     themeColor: {
@@ -963,8 +993,19 @@ export default {
           this.settings.appearance === 'auto'
             ? document.body?.getAttribute('data-theme') || 'light'
             : this.settings.appearance;
-        changeThemeColor(value, resolvedAppearance);
+        if (value === 'custom' && !this.customThemeColorInput) {
+          this.customThemeColorInput = this.customThemeColor;
+          this.customThemeColorError = false;
+        }
+        changeThemeColor(value, resolvedAppearance, this.customThemeColor);
       },
+    },
+    customThemeColor() {
+      return this.settings.customThemeColor || '#335eea';
+    },
+    customThemeColorHex() {
+      const parsed = parseCustomColor(this.customThemeColor);
+      return parsed ? parsed.hex : '#335eea';
     },
     trayIconTheme: {
       get() {
@@ -1031,18 +1072,6 @@ export default {
         });
       },
     },
-    showPlaylistsByAppleMusic: {
-      get() {
-        if (this.settings.showPlaylistsByAppleMusic === undefined) return true;
-        return this.settings.showPlaylistsByAppleMusic;
-      },
-      set(value) {
-        this.$store.commit('updateSettings', {
-          key: 'showPlaylistsByAppleMusic',
-          value,
-        });
-      },
-    },
     nyancatStyle: {
       get() {
         if (this.settings.nyancatStyle === undefined) return false;
@@ -1070,17 +1099,6 @@ export default {
         }
       },
     },
-    showLyricsTranslation: {
-      get() {
-        return this.settings.showLyricsTranslation;
-      },
-      set(value) {
-        this.$store.commit('updateSettings', {
-          key: 'showLyricsTranslation',
-          value,
-        });
-      },
-    },
     lyricsBackground: {
       get() {
         return this.settings.lyricsBackground || false;
@@ -1090,6 +1108,30 @@ export default {
           key: 'lyricsBackground',
           value,
         });
+      },
+    },
+    enableLyricsBackground: {
+      get() {
+        return Boolean(this.lyricsBackground);
+      },
+      set(value) {
+        if (value) {
+          this.lyricsBackground = this.lastLyricsBackgroundMode;
+        } else {
+          if (this.lyricsBackground) {
+            this.lastLyricsBackgroundMode = this.lyricsBackground;
+          }
+          this.lyricsBackground = false;
+        }
+      },
+    },
+    lyricsBackgroundMode: {
+      get() {
+        return this.lyricsBackground || true;
+      },
+      set(value) {
+        this.lastLyricsBackgroundMode = value;
+        this.lyricsBackground = value;
       },
     },
     showLyricsTime: {
@@ -1138,7 +1180,12 @@ export default {
     },
     subTitleDefault: {
       get() {
-        return this.settings.subTitleDefault;
+        const mode = this.settings.subTitleDefault;
+        if (mode === true) return 'alias';
+        if (mode === false || mode === undefined || mode === null) {
+          return 'translation';
+        }
+        return mode;
       },
       set(value) {
         this.$store.commit('updateSettings', {
@@ -1162,6 +1209,17 @@ export default {
         }
       },
     },
+    autoCheckUpdate: {
+      get() {
+        return this.settings.autoCheckUpdate !== false;
+      },
+      set(value) {
+        this.$store.commit('updateSettings', {
+          key: 'autoCheckUpdate',
+          value,
+        });
+      },
+    },
     enableGlobalShortcut: {
       get() {
         return this.settings.enableGlobalShortcut;
@@ -1173,13 +1231,14 @@ export default {
         });
       },
     },
-    showLibraryDefault: {
+    startupPage: {
       get() {
-        return this.settings.showLibraryDefault || false;
+        if (this.settings.startupPage) return this.settings.startupPage;
+        return this.settings.showLibraryDefault ? 'library' : 'home';
       },
       set(value) {
         this.$store.commit('updateSettings', {
-          key: 'showLibraryDefault',
+          key: 'startupPage',
           value,
         });
       },
@@ -1358,14 +1417,65 @@ export default {
   },
   created() {
     this.countDBSize('tracks');
+    this.customThemeColorInput = this.customThemeColor;
     if (process.env.IS_ELECTRON) this.getAllOutputDevices();
   },
   activated() {
     this.countDBSize('tracks');
+    this.customThemeColorInput = this.customThemeColor;
     if (process.env.IS_ELECTRON) this.getAllOutputDevices();
   },
   methods: {
     ...mapActions(['showToast']),
+    applyCustomThemeColor(rawValue) {
+      const parsed = parseCustomColor(rawValue);
+      if (!parsed) {
+        this.customThemeColorError = rawValue.trim().length > 0;
+        return;
+      }
+      this.customThemeColorError = false;
+      this.$store.commit('updateSettings', {
+        key: 'customThemeColor',
+        value: rawValue.trim(),
+      });
+      const resolvedAppearance =
+        this.settings.appearance === 'auto'
+          ? document.body?.getAttribute('data-theme') || 'light'
+          : this.settings.appearance;
+      changeThemeColor('custom', resolvedAppearance, rawValue.trim());
+    },
+    onCustomThemeColorInput() {
+      this.applyCustomThemeColor(this.customThemeColorInput);
+    },
+    onCustomThemeColorPickerInput(event) {
+      const value = event.target.value;
+      this.customThemeColorInput = value;
+      this.applyCustomThemeColor(value);
+    },
+    formatOutputDeviceLabel(device) {
+      if (!device || !device.label) return '';
+      if (device.label === 'settings.permissionRequired') {
+        return this.$t(device.label);
+      }
+      if (device.deviceId === 'default') {
+        const defaultLabel = this.$t('settings.outputDeviceDefault');
+        if (/^default$/i.test(device.label.trim())) {
+          return defaultLabel;
+        }
+        return device.label.replace(/^default\s*-\s*/i, `${defaultLabel} - `);
+      }
+      if (device.deviceId === 'communications') {
+        const commLabel = this.$t('settings.outputDeviceCommunications');
+        if (/^communications$/i.test(device.label.trim())) {
+          return commLabel;
+        }
+        return device.label.replace(
+          /^communications\s*-\s*/i,
+          `${commLabel} - `
+        );
+      }
+      return device.label;
+    },
     getAllOutputDevices() {
       navigator.mediaDevices.enumerateDevices().then(devices => {
         this.allOutputDevices = devices.filter(device => {
@@ -1680,6 +1790,46 @@ input.text-input {
   color: var(--color-text);
   font-weight: 600;
   font-size: 16px;
+}
+.custom-theme-color-item {
+  .error-text {
+    color: #ff4d4f;
+  }
+}
+.custom-theme-color-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.theme-color-picker {
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-secondary-bg);
+  cursor: pointer;
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  &::-webkit-color-swatch {
+    border: none;
+    border-radius: 6px;
+  }
+}
+input.text-input.theme-color-input {
+  width: 210px;
+  font-size: 14px;
+  border: 2px solid transparent;
+  transition: border-color 0.2s;
+  &:focus {
+    outline: none;
+    color: var(--color-primary);
+    background: var(--color-primary-bg);
+  }
+  &.invalid {
+    border-color: #ff4d4f;
+  }
 }
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {

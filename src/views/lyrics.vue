@@ -174,7 +174,7 @@
                 </button-icon>
                 <button-icon
                   v-show="player.isPersonalFM"
-                  title="不喜欢"
+                  :title="$t('player.dislike')"
                   @click.native="moveToFMTrash"
                 >
                   <svg-icon icon-class="thumbs-down" />
@@ -202,11 +202,7 @@
                 <svg-icon icon-class="shuffle" />
               </button-icon>
               <button-icon
-                v-show="
-                  isShowLyricTypeSwitch &&
-                  $store.state.settings.showLyricsTranslation &&
-                  lyricType === 'translation'
-                "
+                v-show="isShowLyricTypeSwitch && lyricType === 'translation'"
                 :title="$t('player.translationLyric')"
                 @click.native="switchLyricType"
               >
@@ -214,14 +210,19 @@
               </button-icon>
               <button-icon
                 v-show="
-                  isShowLyricTypeSwitch &&
-                  $store.state.settings.showLyricsTranslation &&
-                  lyricType === 'romaPronunciation'
+                  isShowLyricTypeSwitch && lyricType === 'romaPronunciation'
                 "
                 :title="$t('player.PronunciationLyric')"
                 @click.native="switchLyricType"
               >
                 <span class="lyric-switch-icon">音</span>
+              </button-icon>
+              <button-icon
+                v-show="isShowLyricTypeSwitch && lyricType === 'none'"
+                :title="$t('player.noneLyric')"
+                @click.native="switchLyricType"
+              >
+                <span class="lyric-switch-icon">无</span>
               </button-icon>
             </div>
           </div>
@@ -255,10 +256,7 @@
                 >
                 <br />
                 <span
-                  v-if="
-                    line.contents[1] &&
-                    $store.state.settings.showLyricsTranslation
-                  "
+                  v-if="line.contents[1] && lyricType !== 'none'"
                   class="translation"
                   @click.right="openLyricMenu($event, line, 1)"
                   >{{ line.contents[1] }}</span
@@ -274,7 +272,7 @@
                 v-if="
                   rightClickLyric &&
                   rightClickLyric.contents[1] &&
-                  $store.state.settings.showLyricsTranslation
+                  lyricType !== 'none'
                 "
                 class="item"
                 @click="copyLyric(true)"
@@ -333,7 +331,7 @@ export default {
       lyric: [],
       tlyric: [],
       romalyric: [],
-      lyricType: 'translation', // or 'romaPronunciation'
+      lyricType: 'translation', // 'translation', 'romaPronunciation', or 'none'
       highlightLyricIndex: -1,
       minimize: true,
       background: '',
@@ -361,13 +359,21 @@ export default {
     bgImageUrl() {
       return this.player.currentTrack?.al?.picUrl + '?param=512y512';
     },
+    availableLyricTypes() {
+      const types = [];
+      if (this.tlyric.length > 0) types.push('translation');
+      if (this.romalyric.length > 0) types.push('romaPronunciation');
+      types.push('none');
+      return types;
+    },
     isShowLyricTypeSwitch() {
-      return this.romalyric.length > 0 && this.tlyric.length > 0;
+      return this.romalyric.length > 0 || this.tlyric.length > 0;
     },
     lyricToShow() {
-      return this.lyricType === 'translation'
-        ? this.lyricWithTranslation
-        : this.lyricWithRomaPronunciation;
+      if (this.lyricType === 'romaPronunciation') {
+        return this.lyricWithRomaPronunciation;
+      }
+      return this.lyricWithTranslation;
     },
     lyricWithTranslation() {
       let ret = [];
@@ -617,11 +623,11 @@ export default {
             this.lyric = lyric;
             this.tlyric = tlyric;
             this.romalyric = romalyric;
-            if (tlyric.length * romalyric.length > 0) {
-              this.lyricType = 'translation';
+            const savedMode = this.settings.lyricDisplayMode || 'translation';
+            if (this.availableLyricTypes.includes(savedMode)) {
+              this.lyricType = savedMode;
             } else {
-              this.lyricType =
-                lyric.length > 0 ? 'translation' : 'romaPronunciation';
+              this.lyricType = this.availableLyricTypes[0];
             }
             return true;
           }
@@ -629,8 +635,14 @@ export default {
       });
     },
     switchLyricType() {
-      this.lyricType =
-        this.lyricType === 'translation' ? 'romaPronunciation' : 'translation';
+      const types = this.availableLyricTypes;
+      const currentIndex = types.indexOf(this.lyricType);
+      const nextType = types[(currentIndex + 1) % types.length];
+      this.lyricType = nextType;
+      this.$store.commit('updateSettings', {
+        key: 'lyricDisplayMode',
+        value: nextType,
+      });
     },
     formatTrackTime(value) {
       return formatTrackTime(value);
